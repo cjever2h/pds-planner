@@ -250,9 +250,10 @@ function calCells(first, last, map, runs, act) {
     const run = runs.find(r => r.date === dt && r.status === 'done');
     const planned = !run && runs.find(r => r.date === dt && r.status === 'planned' && !/휴식|rest/i.test(r.type + r.title));
     const wm = workMode(dt);
-    const wx = wm === 'work' && isWeekend(dt) ? '<b class="wk-x">출</b>' : wm === 'off' && !isWeekend(dt) ? '<b class="wk-x off">휴</b>' : '';
+    const wx = wm === 'work' && isWeekend(dt) ? '<b class="wk-x">출</b>' : '';
+    const off = wm === 'off';
     const evs = eventsOn(dt); const evOpen = evs.filter(e => !e.done).length;
-    cells.push(`<button class="mday ${dt === S.date ? 'sel' : ''} ${dt === today() ? 'today' : ''} ${wm === 'work' ? 'wk' : ''}" data-act="${act}" data-d="${dt}" style="background:${scoreColor(sc?.total)}" title="${dt}${sc?.total != null ? ' PDS ' + Math.round(sc.total * 100) : ''}${evs.length ? ' · 일정 ' + evs.map(e => e.title).join(', ') : ''}">
+    cells.push(`<button class="mday ${dt === S.date ? 'sel' : ''} ${dt === today() ? 'today' : ''} ${wm === 'work' ? 'wk' : 'off'}" data-act="${act}" data-d="${dt}" style="${off ? `--sc:${scoreColor(sc?.total)}` : `background:${scoreColor(sc?.total)}`}" title="${dt}${off ? ' · 휴무' : ''}${sc?.total != null ? ' PDS ' + Math.round(sc.total * 100) : ''}${evs.length ? ' · 일정 ' + evs.map(e => e.title).join(', ') : ''}">
       ${wx}${evs.length ? `<i class="evc ${evOpen ? '' : 'alldone'}">${evs.length}</i>` : ''}<span>${i}</span>${sc?.total != null ? `<b>${Math.round(sc.total * 100)}</b>` : ''}${run ? '<i>🏃</i>' : planned ? '<i class="pl">·</i>' : ''}${map[dt]?.review?.at ? '<i class="rv">✍</i>' : ''}${sessionsOn(dt).length ? '<i class="rd">📖</i>' : ''}</button>`);
   }
   return { cells, vals };
@@ -346,7 +347,7 @@ function homeView() {
       </div>
       <div class="mgrid head">${['월', '화', '수', '목', '금', '토', '일'].map(x => `<div>${x}</div>`).join('')}</div>
       <div class="mgrid">${cells.join('')}</div>
-      <p class="muted small">${H.loading ? '불러오는 중… · ' : ''}월 평균 PDS ${pct(monthAvg)} · ${workSummary(first, last)} · 🏃 런닝 완료 · ✍ 리뷰 · <i class="evc leg">2</i> 일정 수 · <span class="wk-leg"></span> 근무일 · <b class="wk-x">출</b> 주말 근무 · <b class="wk-x off">휴</b> 평일 휴무</p>
+      <p class="muted small">${H.loading ? '불러오는 중… · ' : ''}월 평균 PDS ${pct(monthAvg)} · ${workSummary(first, last)} · 🏃 런닝 완료 · ✍ 리뷰 · <i class="evc leg">2</i> 일정 수 · <span class="wk-leg"></span> 근무일 · <span class="off-leg"></span> 휴무일 · <b class="wk-x">출</b> 주말 근무</p>
       ${dayEventsBlock(S.date)}
     </section>
     <div class="areas">
