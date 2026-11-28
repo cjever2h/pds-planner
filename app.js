@@ -133,7 +133,7 @@ function newDay(date) {
 function normDay(d, date) {
   const n = newDay(date);
   if (!d) return n;
-  return { ...n, ...d, top3: d.top3?.length ? d.top3 : n.top3 };
+  return { ...n, ...d, tplHash: d.tplHash ?? null, top3: d.top3?.length ? d.top3 : n.top3 };
 }
 const newWeek = () => ({ goals: { run: '', read: '', biz: '' }, goalsDone: {}, review: {}, theme: '', priorities: [], focus: {}, targets: {}, notes: '' });
 const normWeek = w => {
