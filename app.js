@@ -79,9 +79,13 @@ const defaultWork = date => (isWeekend(date) ? 'off' : 'work');
 const workMode = date => S.profile?.work?.[date] || defaultWork(date);
 const isWorkSet = date => !!S.profile?.work?.[date];
 /** 평일(월) 템플릿의 출근·업무 구간과 그 안의 블록 (출근 이동 ~ 퇴근) */
+/** 근무에 딸린 블록: 업무 영역 또는 제목에 출근/퇴근 */
+const isCore = t => t.area === 'work' || /출근|퇴근/.test(t.title);
+/** 템플릿 지문: 바뀌면 아직 체크 안 한 오늘·앞날 블록을 다시 만든다 */
+function tplHash(tpl) { const s = JSON.stringify(tpl || []); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); }
 function workWindow(template) {
   const mon = template.filter(t => t.days.includes(1));
-  const core = mon.filter(t => t.area === 'work' || /출근/.test(t.title));
+  const core = mon.filter(isCore);
   if (!core.length) return null;
   const s = Math.min(...core.map(t => toMin(t.start))); const e = Math.max(...core.map(t => toMin(t.end)));
   return { s, e, blocks: mon.filter(t => toMin(t.start) >= s && toMin(t.end) <= e) };
@@ -97,7 +101,7 @@ function blocksFor(date, template) {
       // 주말 근무: 출근~퇴근 시간에 겹치는 블록(런닝 제외)을 빼고 평일 출근·업무 블록을 넣는다
       list = list.filter(t => t.area === 'run' || toMin(t.end) <= win.s || toMin(t.start) >= win.e).concat(win.blocks);
     } else if (mode === 'off' && hasWork) {
-      list = list.filter(t => !winIds.has(t.id) && t.area !== 'work');
+      list = list.filter(t => !isCore(t));
     }
   }
   return list.map(t => ({ id: uid(), tid: t.id, start: t.start, end: t.end, title: t.title, area: t.area, note: t.note || '', status: '' }))
@@ -108,11 +112,19 @@ function syncWork(day, date) {
   const mode = workMode(date);
   if ((day.workMode ?? defaultWork(date)) === mode) { day.workMode = mode; return false; }
   if (day.blocks.some(b => b.status)) return false;
-  day.blocks = blocksFor(date, S.profile.template); day.workMode = mode; return true;
+  day.blocks = blocksFor(date, S.profile.template).concat(day.blocks.filter(b => !b.tid)).sort((a, b) => toMin(a.start) - toMin(b.start));
+  day.workMode = mode; day.tplHash = tplHash(S.profile.template); return true;
+}
+function syncTemplate(day, date) {
+  const th = tplHash(S.profile.template);
+  if (day.tplHash === th) return false;
+  if (date < today() || day.blocks.some(b => b.status)) { return false; }
+  day.blocks = blocksFor(date, S.profile.template).concat(day.blocks.filter(b => !b.tid)).sort((a, b) => toMin(a.start) - toMin(b.start));
+  day.workMode = workMode(date); day.tplHash = th; return true;
 }
 function newDay(date) {
   return {
-    v: 1, intention: '', workMode: workMode(date),
+    v: 1, intention: '', workMode: workMode(date), tplHash: tplHash(S.profile.template),
     blocks: blocksFor(date, S.profile.template),
     top3: [{ text: '', area: 'biz', done: false }, { text: '', area: 'run', done: false }, { text: '', area: 'read', done: false }],
     tasks: [], caveman: {}, sns: {}, reading: {}, review: {}, focus: [],
@@ -176,7 +188,7 @@ async function loadDate(date) {
   ]);
   S.month = normMonth(month);
   S.day = normDay(day, date);
-  if (day && syncWork(S.day, date)) markDirty('day');
+  if (day && (syncWork(S.day, date) | syncTemplate(S.day, date))) markDirty('day');
   S.prev = prev;
   S.week = normWeek(week);
   S.nextWeek = normWeek(nextWeek);
@@ -260,7 +272,7 @@ function calCells(first, last, map, runs, act) {
 }
 function workPill(date) {
   const m = workMode(date); const win = workWindow(S.profile.template);
-  const hrs = win ? (() => { const w = win.blocks.find(t => t.area === 'work'); return w ? ` ${w.start}~${w.end}` : ''; })() : '';
+  const hrs = win ? (() => { const ws = win.blocks.filter(t => t.area === 'work'); if (!ws.length) return ''; const s = ws.reduce((a, t) => t.start < a ? t.start : a, '99'); const e = ws.reduce((a, t) => t.end > a ? t.end : a, '00'); return ` ${s}~${e}`; })() : '';
   return m === 'work' ? `<span class="pill work">💼 근무${hrs}</span>` : `<span class="pill off">🌿 휴무</span>`;
 }
 function workSummary(first, last) {
